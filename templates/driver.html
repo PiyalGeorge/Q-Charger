@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Driver {{ vid }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <h1>DRIVER CONSOLE &middot; <span id="who">{{ vid }}</span></h1>
+  <div><span class="pill live" id="clock">live</span> &nbsp; <a href="/">switch user</a></div>
+</header>
+
+<main>
+  <div class="grid">
+    <div class="panel">
+      <h2>My vehicle</h2>
+      <div class="big" id="dte">-- <small>km to empty</small></div>
+      <div class="bar"><div id="fuel" style="width:0"></div></div>
+      <div class="kv"><span>vehicleid</span><span>{{ vid }}</span></div>
+      <div class="kv"><span>distance_to_empty</span><span id="k_dte">-</span></div>
+      <div class="kv"><span>vehicle_location</span><span id="k_loc">-</span></div>
+      <div class="kv"><span>charging_duration</span><span id="k_dur">-</span></div>
+      <div class="kv"><span>status</span><span id="k_state">-</span></div>
+      <div class="row" style="margin-top:16px">
+        <button id="btnDrive" onclick="drive()">DRIVE</button>
+        <button id="btnFind" class="ghost" onclick="find()">FIND STATION</button>
+      </div>
+      <p class="hint">1 km every 10 s while driving &middot; location advances every 60 s
+        &middot; FIND STATION flashes below 5 km</p>
+    </div>
+
+    <div class="panel">
+      <h2>Road</h2>
+      <div class="road" id="road"></div>
+      <h2 style="margin-top:22px">Live stations</h2>
+      <table><thead><tr><th>station</th><th>at</th><th>free</th><th>rate/h</th></tr></thead>
+        <tbody id="stations"></tbody></table>
+    </div>
+  </div>
+
+  <div class="panel" id="resultPanel" style="display:none">
+    <h2>nearest_station &middot; reachable now</h2>
+    <table><thead><tr>
+      <th>#</th><th>station</th><th>at</th><th>distance</th><th>free slots</th>
+      <th>rate/h</th><th>range left on arrival</th></tr></thead>
+      <tbody id="nearest"></tbody></table>
+
+    <h2 style="margin-top:24px">suggested_station</h2>
+    <div id="suggested"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Network activity</h2>
+    <div class="feed" id="feed"></div>
+  </div>
+</main>
+
+<script>
+const VID = "{{ vid }}";
+const POLL_MS = 2000;      // set to 120000 for a 2-minute refresh
+let MAXK = 60;
+
+async function load() {
+  const d = await (await fetch(`/api/vehicle/${VID}`)).json();
+  render(d);
+}
+
+function render(d) {
+  MAXK = Math.max(MAXK, d.distance_to_empty);
+  const low = d.low;
+  document.getElementById('dte').className = 'big' + (low ? ' low' : '');
+  document.getElementById('dte').innerHTML =
+    `${d.distance_to_empty} <small>km to empty</small>`;
+  const fuel = document.getElementById('fuel');
+  fuel.style.width = Math.max(2, 100 * d.distance_to_empty / MAXK) + '%';
+  fuel.className = low ? 'low' : '';
+
+  document.getElementById('k_dte').textContent = d.distance_to_empty + ' km';
+  document.getElementById('k_loc').textContent =
+    `${d.vehicle_location} (${d.location_km} km mark)`;
+  document.getElementById('k_dur').textContent = d.charging_duration + ' min';
+  document.getElementById('k_state').textContent = d.driving
+    ? `driving - next drop in ${d.next_drop_in}s` : 'parked';
+
+  const bd = document.getElementById('btnDrive');
+  bd.textContent = d.driving ? 'STOP' : 'DRIVE';
+  bd.className = d.driving ? 'on' : '';
+  document.getElementById('btnFind').className = low ? 'alert' : 'ghost';
+
+  const road = document.getElementById('road');
+  const span = Math.max(d.location_km, ...d.stations.map(s => s.location_km), 1);
+  road.innerHTML = d.stations.map(s =>
+      `<i style="left:${100 * s.location_km / span}%" title="${s.stationid}">${s.full ? '\u26D4' : '\u26A1'}</i>
+       <b style="left:${100 * s.location_km / span}%">${s.stationid}<br>${s.available_slots}/${s.total_slots}</b>`
+    ).join('') +
+    `<i style="left:${100 * d.location_km / span}%;top:-32px">\u{1F697}</i>`;
+
+  document.getElementById('stations').innerHTML = d.stations.map(s =>
+    `<tr><td>${s.stationid}</td><td>${s.station_location}</td>
+     <td class="${s.full ? 'no' : ''}">${s.available_slots}/${s.total_slots}</td>
+     <td>${s.charging_cost}</td></tr>`).join('');
+
+  document.getElementById('feed').innerHTML = d.events.map(e =>
+    `<div><b>${e.t}</b> &nbsp; ${e.msg}</div>`).join('');
+}
+
+async function drive() {
+  render(await (await fetch(`/api/vehicle/${VID}/drive`, {method: 'POST'})).json());
+}
+
+async function find() {
+  const btn = document.getElementById('btnFind');
+  btn.textContent = 'asking the quantum solver...';
+  const r = await (await fetch(`/api/vehicle/${VID}/find`, {method: 'POST'})).json();
+  btn.textContent = 'FIND STATION';
+  document.getElementById('resultPanel').style.display = 'block';
+
+  document.getElementById('nearest').innerHTML = r.nearest.length
+    ? r.nearest.map(n => `<tr class="${r.suggested && n.stationid === r.suggested.stationid ? 'best' : ''}">
+        <td>${n.rank}</td><td>${n.stationid}</td><td>${n.loc}</td><td>${n.km} km</td>
+        <td class="${n.available_slots ? '' : 'no'}">${n.available_slots}/${n.total_slots}</td>
+        <td>${n.charging_cost}</td><td>${n.range_left} km</td></tr>`).join('')
+    : `<tr><td colspan="7" class="no">no station within range</td></tr>`;
+
+  const s = r.suggested;
+  document.getElementById('suggested').innerHTML = !s
+    ? `<p class="no">${r.note}</p>`
+    : `<div class="big">${s.stationid} <small>at ${s.loc}, ${s.km} km away</small></div>
+       <p><span class="pill ${s.slot.startsWith('NOW') ? 'day' : 'night'}">${s.slot}</span>
+          <span class="pill">wait ${s.wait_min} min</span>
+          <span class="pill">${s.available_slots}/${s.total_slots} free</span>
+          <span class="pill">solver: ${r.engine}${r.qubits ? ' / ' + r.qubits + ' qubits' : ''}</span></p>
+       <div class="kv"><span>you pay</span><span>${s.bill} (${s.rate}/h &times; ${s.multiplier})</span></div>
+       <div class="kv"><span>plug time</span><span>${document.getElementById('k_dur').textContent}</span></div>
+       <div class="kv"><span>range left on arrival</span><span>${s.range_left} km</span></div>
+       <div class="kv"><span>competition</span><span>${r.rival}</span></div>
+       <p class="hint">all scored options: ${r.options.map(o =>
+            `${o.stationid}/${o.slot}=${o.score}`).join(' &middot; ')}</p>`;
+}
+
+load();
+setInterval(load, POLL_MS);
+</script>
+</body>
+</html>

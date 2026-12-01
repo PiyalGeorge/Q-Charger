@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Station {{ sid }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <h1>STATION MASTER &middot; <span>{{ sid }}</span></h1>
+  <div><span class="pill live">live</span> &nbsp; <a href="/">switch user</a></div>
+</header>
+
+<main>
+  <div class="grid">
+    <div class="panel">
+      <h2>My station</h2>
+      <div class="big" id="avail">-- <small>slots free</small></div>
+      <div class="bar"><div id="occ" style="width:0"></div></div>
+      <div class="kv"><span>stationid</span><span>{{ sid }}</span></div>
+      <div class="kv"><span>station_location</span><span id="k_loc">-</span></div>
+      <div class="kv"><span>total_slots</span><span id="k_total">-</span></div>
+      <div class="kv"><span>available_slots</span><span id="k_avail">-</span></div>
+      <div class="kv"><span>charging_cost</span><span id="k_cost">-</span></div>
+      <div class="row" style="margin-top:16px">
+        <button onclick="act('add')">ADD</button>
+        <button onclick="act('minus')">MINUS</button>
+        <button class="ghost" onclick="act('reset')">RESET</button>
+      </div>
+      <p class="hint">ADD = a car plugs in (available_slots &minus;1) &middot;
+        MINUS = a car leaves (+1) &middot; RESET = back to total_slots.
+        Writes straight to the shared charging-station DB.</p>
+    </div>
+
+    <div class="panel">
+      <h2>Incoming vehicles (low battery)</h2>
+      <table><thead><tr>
+        <th>vehicle</th><th>at</th><th>range</th><th>km away</th><th>plug time</th><th>can reach</th>
+      </tr></thead><tbody id="queue"></tbody></table>
+      <p class="hint">Any driver below 15 km of range shows up here, updated live.</p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Network activity</h2>
+    <div class="feed" id="feed"></div>
+  </div>
+</main>
+
+<script>
+const SID = "{{ sid }}";
+const POLL_MS = 2000;      // set to 120000 for a 2-minute refresh
+
+function render(d) {
+  document.getElementById('avail').innerHTML =
+    `${d.available_slots} <small>of ${d.total_slots} slots free</small>`;
+  document.getElementById('avail').className = 'big' + (d.full ? ' low' : '');
+  const occ = document.getElementById('occ');
+  occ.style.width = (100 * d.available_slots / d.total_slots) + '%';
+  occ.className = d.full ? 'low' : '';
+
+  document.getElementById('k_loc').textContent =
+    `${d.station_location} (${d.location_km} km mark)`;
+  document.getElementById('k_total').textContent = d.total_slots;
+  document.getElementById('k_avail').textContent = d.available_slots;
+  document.getElementById('k_cost').textContent = d.charging_cost + ' per hour';
+
+  if (d.queue) {
+    document.getElementById('queue').innerHTML = d.queue.length
+      ? d.queue.map(v => `<tr><td>${v.vehicleid}</td><td>${v.vehicle_location}</td>
+          <td>${v.distance_to_empty} km</td><td>${v.km_away} km</td>
+          <td>${v.charging_duration} min</td>
+          <td class="${v.reachable ? '' : 'no'}">${v.reachable ? 'yes' : 'no'}</td></tr>`).join('')
+      : `<tr><td colspan="6">nobody low on charge right now</td></tr>`;
+  }
+  if (d.events) {
+    document.getElementById('feed').innerHTML = d.events.map(e =>
+      `<div><b>${e.t}</b> &nbsp; ${e.msg}</div>`).join('');
+  }
+}
+
+async function load() { render(await (await fetch(`/api/station/${SID}`)).json()); }
+
+async function act(action) {
+  render(await (await fetch(`/api/station/${SID}/slot`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({action})
+  })).json());
+  load();
+}
+
+load();
+setInterval(load, POLL_MS);
+</script>
+</body>
+</html>

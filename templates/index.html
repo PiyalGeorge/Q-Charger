@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>EV Charging Network</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <h1>EV CHARGING NETWORK &middot; quantum scheduler</h1>
+  <span class="pill live">in-memory DB shared by all users</span>
+</header>
+
+<main>
+  <div class="panel">
+    <h2>Login</h2>
+    <form class="login" method="post" action="/login">
+      <select name="role" id="role" onchange="swap()">
+        <option value="driver">Driver</option>
+        <option value="master">Station master</option>
+      </select>
+      <input type="text" name="uid" id="uid" list="ids" placeholder="EV-1" required>
+      <datalist id="ids"></datalist>
+      <button type="submit">Enter</button>
+    </form>
+    <p class="hint">
+      Drivers: {{ vehicles|join(', ') }} &nbsp;|&nbsp; Stations: {{ stations|join(', ') }}<br>
+      Open two browser tabs to be a driver and a station master at the same time.
+    </p>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>Driver page</h2>
+      <p>See vehicleid, distance_to_empty, vehicle_location, charging_duration.
+        <b>DRIVE</b> starts/stops the trip: 1&nbsp;km is burned every 10&nbsp;s and the
+        location moves L1&nbsp;&rarr;&nbsp;L2&nbsp;&rarr;&nbsp;L3 every 60&nbsp;s.
+        Below 5&nbsp;km the <b>FIND STATION</b> button starts flashing and QAOA picks
+        the station and the time slot.</p>
+    </div>
+    <div class="panel">
+      <h2>Station master page</h2>
+      <p>See stationid, station_location, total_slots, available_slots, charging_cost.
+        <b>ADD</b> plugs a car in (available_slots&nbsp;&minus;1), <b>MINUS</b> frees a
+        plug (+1), <b>RESET</b> restores total_slots. Every change hits the shared DB,
+        so any driver asking for a station right after sees it.</p>
+    </div>
+  </div>
+</main>
+
+<script>
+const IDS = {driver: {{ vehicles|tojson }}, master: {{ stations|tojson }}};
+function swap() {
+  const role = document.getElementById('role').value;
+  document.getElementById('ids').innerHTML =
+    IDS[role].map(i => `<option value="${i}">`).join('');
+  document.getElementById('uid').value = IDS[role][0];
+}
+swap();
+</script>
+</body>
+</html>

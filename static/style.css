@@ -1,0 +1,118 @@
+:root {
+  --bg: #0e1320;
+  --card: #18203200;
+  --panel: #182032;
+  --line: #273350;
+  --text: #e7ecf6;
+  --muted: #8b9ac0;
+  --accent: #35d0a5;
+  --warn: #ff6b5e;
+  --day: #e8871a;
+  --night: #4a8cff;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 "Segoe UI", system-ui, sans-serif;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 24px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+header h1 { font-size: 16px; margin: 0; letter-spacing: .5px; }
+header a { color: var(--muted); text-decoration: none; font-size: 13px; }
+header a:hover { color: var(--text); }
+
+main { max-width: 1050px; margin: 0 auto; padding: 24px; }
+
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.grid.three { grid-template-columns: repeat(3, 1fr); }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 18px;
+  margin-bottom: 18px;
+}
+
+.panel h2 {
+  font-size: 12px;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 14px;
+}
+
+.kv { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.kv:last-child { border-bottom: 0; }
+.kv span:first-child { color: var(--muted); }
+.kv span:last-child { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.big { font-size: 46px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.big small { font-size: 15px; color: var(--muted); font-weight: 400; }
+.big.low { color: var(--warn); }
+
+.bar { height: 14px; border-radius: 7px; background: #0b0f1a; border: 1px solid var(--line); overflow: hidden; margin: 10px 0 4px; }
+.bar div { height: 100%; background: var(--accent); transition: width .4s; }
+.bar div.low { background: var(--warn); }
+
+button {
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: .4px;
+  color: var(--text);
+  background: #223055;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 11px 18px;
+  cursor: pointer;
+}
+button:hover { background: #2b3c68; }
+button.on { background: var(--accent); color: #06231a; border-color: var(--accent); }
+button.ghost { background: transparent; }
+button.alert { border-color: var(--warn); color: #fff; background: var(--warn); animation: pulse 1s infinite; }
+
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 107, 94, .55); }
+  50% { box-shadow: 0 0 0 10px rgba(255, 107, 94, 0); }
+}
+
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+tr.best td { background: rgba(53, 208, 165, .1); }
+td.no { color: var(--warn); }
+
+.pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); color: var(--muted); }
+.pill.live { color: var(--accent); border-color: var(--accent); }
+.pill.day { color: var(--day); border-color: var(--day); }
+.pill.night { color: var(--night); border-color: var(--night); }
+
+.road { position: relative; height: 62px; margin-top: 10px; border-top: 2px dashed var(--line); }
+.road i { position: absolute; top: -11px; transform: translateX(-50%); font-style: normal; font-size: 18px; }
+.road b { position: absolute; top: 18px; transform: translateX(-50%); font-size: 10px; color: var(--muted); font-weight: 400; }
+
+.feed { max-height: 170px; overflow: auto; font-size: 13px; }
+.feed div { padding: 4px 0; border-bottom: 1px dashed var(--line); color: var(--muted); }
+.feed b { color: var(--text); font-weight: 500; }
+
+.hint { color: var(--muted); font-size: 12px; margin-top: 10px; }
+
+form.login { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+select, input[type=text] {
+  font: inherit; color: var(--text); background: #0b0f1a;
+  border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+}
